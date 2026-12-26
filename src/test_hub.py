@@ -1,3 +1,6 @@
+"""Exercise device protocols and combined sampling.
+Mocks replace external hardware and camera commands.
+"""
 import io
 import unittest
 from unittest.mock import patch
@@ -74,3 +77,30 @@ class HubTest(unittest.TestCase):
                 self.assertEqual(record['hpa'], 999)
                 self.assertEqual(record['pm25'], 0)
                 self.assertIsNone(record['cpm'])
+
+
+class SnapshotTest(unittest.TestCase):
+    def test_live_contract(self):
+        from datetime import datetime, timezone, timedelta
+        import json
+        from pathlib import Path
+        import tempfile
+        import time
+        import telemetry
+
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'telemetry.json'
+            for stamp in (now - timedelta(minutes=2), now):
+                telemetry.publish(path, dict(utc=stamp.isoformat(), c=19, hpa=987), time.monotonic())
+                sample = json.loads(path.read_text())
+                if stamp == now:
+                    self.assertEqual(telemetry.verify(sample, ['--weather']), stamp)
+                else:
+                    with self.assertRaises(ValueError):
+                        telemetry.verify(sample, ['--weather'])
+            with self.assertRaises(ValueError):
+                telemetry.verify(sample, ['--weather', '--uart'])
+            sample['sensors']['weather']['readings']['c']['value'] = None
+            with self.assertRaises(ValueError):
+                telemetry.verify(sample, ['--weather'])

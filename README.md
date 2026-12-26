@@ -1,12 +1,52 @@
 # Solarpunk greenhouse intelligence
 
-**Initial design** · Raspberry Pi greenhouse monitor
+**Runtime and design** · Raspberry Pi greenhouse monitor
 
 Someone walking past the greenhouse should be able to tell at a glance whether the plants need attention. Someone across town should see the same answer and be able to find out why. Another device should be able to read it without scraping a web page.
 
-The hub should keep working without internet access. A grower can start with a single sensor, repair or replace individual parts and add more beds over time. The [existing Python prototype](hub.py) explores sensor readings and display output. The behavior below describes the proposed system.
+The hub should keep working without internet access. A grower can start with a single sensor, repair or replace individual parts and add more beds over time. The [existing Python prototype](src/hub.py) explores sensor readings and display output. The behavior below describes the proposed system.
 
 [Assembled hub][front] · [Side view][side] · [LCD wiring][screen] · [Pi pinout][pins] · [Printable plate][plate]
+
+## Build and deploy
+
+Use a Linux workstation with Bash, Git, Python 3.11+, pip 23+, venv and OpenSSH.
+Clone your public GitHub fork with `--recurse-submodules`. Copy
+[`api.sample.yaml`](api.sample.yaml) to ignored `api.yaml`. Add one entry per Pi.
+Use SSH aliases for usernames, ports and keys. Verify each SSH host key first.
+The SSH account needs sudo for packages, systemd and Apache. Run in a terminal
+for a sudo prompt or provision noninteractive access for unattended builds.
+
+On Raspberry Pi OS, use `sudo raspi-config` to enable I²C for weather or LCD,
+disable the serial login shell and enable serial hardware for the PMS5003.
+Reboot after interface changes. Verify wiring and set the actual addresses.
+Remove absent devices. Select at least one of `--weather` (0x76 or 0x77),
+`--uart /dev/serial0` and `--geiger`. Optional `--camera latest.jpg` stores a
+local image only. Use a dedicated account with a standard /home directory
+and hardware access. The installer manages its checkout's ignored hub.env.
+
+Run `python3 scripts/bootstrap.py --check` for a read-only readiness report.
+Normal bootstrap initializes the pinned framework, installs test dependencies
+in .venv and installs the staged source check. Use `bash scripts/build.sh --test`
+for local checks. Review and commit your changes on main before deploying.
+
+**Run `bash scripts/build.sh` or use the VS Code play button to deploy.**
+After local checks, this pushes clean main to origin. Each Pi fetches that
+exact commit into ~/solarpunk-greenhouse-intelligence and updates by fast-forward.
+The installer runs tests, enables Apache and the greenhouse service, and checks
+the served dashboard and two advancing snapshots. A failure stops the rollout.
+Inspect `journalctl -u "greenhouse@$USER"` on the Pi and retry after repairs.
+Local build reports are under ignored .runs/ after the governance gate.
+
+Open `http://pi-example/dashboard/` or GET `http://pi-example/telemetry.json`
+using your Pi address. The read-only API returns schema version 1, UTC generation
+and expiry times, daemon status and sensor groups with values and units.
+Apache permits loopback and private networks. Keep the Pi on a trusted LAN
+without public port forwarding or a public reverse proxy. The dashboard flags
+expired data after 60 seconds. A sensor exception restarts the daemon and leaves
+the last sample to expire. The richer alerts, calibration and soil data below
+are design goals.
+
 
 ## A face in the greenhouse
 
@@ -47,7 +87,7 @@ The daemon owns the readings. It should sample each device at an appropriate int
 
 ## Local dashboard
 
-Follow the compact, expandable cards on Steam Machine and the local camera and telemetry views on CJ Chromebase. The proposed home page for this hub is **`http://greenhouse-north.local/`**.
+Follow the compact, expandable cards on Steam Machine and the local camera and telemetry views on CJ Chromebase. The proposed home page for this hub is **`http://example-hub.local/`**.
 
 Lead with the greenhouse name, the same face as the LCD, a plain-language reason and the time of the last update. Show a camera view alongside cards for air, particles, individual growing beds and any additional sensors. Let a grower open a card to see recent trends, targets, calibration and sensor health. Make it usable on a phone in the greenhouse and a wall display elsewhere.
 
@@ -64,7 +104,7 @@ Here is an illustrative snapshot for a hub with one calibrated moisture probe. T
 ```json
 {
   "schema_version": 1,
-  "hub": "greenhouse-north",
+  "hub": "example-hub",
   "generated_at": "2026-12-26T14:00:00Z",
   "expires_at": "2026-12-26T14:01:00Z",
   "daemon": {"status": "running", "uptime_s": 3600},

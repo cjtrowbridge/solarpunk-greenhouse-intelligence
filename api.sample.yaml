@@ -1,0 +1,4 @@
+# Copy to api.yaml. Use SSH aliases from ~/.ssh/config.
+hosts:
+  - ssh: pi-example
+    sensors: [--weather, "0x76", --lcd, "0x27", --uart, /dev/serial0]

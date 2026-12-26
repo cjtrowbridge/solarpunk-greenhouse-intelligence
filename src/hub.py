@@ -1,4 +1,6 @@
-"""Read selected greenhouse sensors and print one JSON record per sample."""
+"""Sample configured Pi sensors with optional LCD and camera output.
+Emit JSON records on stdout and optionally publish an atomic web snapshot.
+"""
 import argparse
 from collections import deque
 from datetime import datetime, timezone
@@ -8,6 +10,7 @@ import struct
 import subprocess
 from threading import Lock
 import time
+import telemetry
 
 
 def particles(port):
@@ -91,6 +94,7 @@ def main():
     p.add_argument('--uart', help='PMS5003 serial device')
     p.add_argument('--geiger', action='store_true', help='conditioned GPIO17 pulses')
     p.add_argument('--camera', type=Path, help='replace this JPEG every 5 minutes')
+    p.add_argument('--publish', type=Path)
     p.add_argument('--once', action='store_true')
     args = p.parse_args()
     if not any((args.weather, args.lcd, args.uart, args.geiger, args.camera)):
@@ -109,6 +113,7 @@ def main():
     if args.uart:
         import serial
         port = serial.Serial(args.uart, 9600, timeout=0.5)
+    started = time.monotonic()
     next_photo = 0
     while True:
         if args.camera and time.monotonic() >= next_photo:
@@ -130,6 +135,8 @@ def main():
             for i, row in enumerate(lines(data)):
                 lcd.cursor_pos = (i, 0)
                 lcd.write_string(row)
+        if args.publish:
+            telemetry.publish(args.publish, data, started)
         print(json.dumps(data), flush=True)
         if args.once:
             break

@@ -1,0 +1,13 @@
+code:
+  roots: [src, scripts]
+  max_lines: 400
+  languages:
+    .py:
+      adapter: python
+      comment_pattern: '(?:#[^\n]*|(?s:""".*"""|\x27\x27\x27.*\x27\x27\x27))'
+    .sh:
+      adapter: shell
+      comment_pattern: '#[^\n]*'
+    .html:
+      adapter: html
+      comment_pattern: '<!--[\s\S]*?-->'

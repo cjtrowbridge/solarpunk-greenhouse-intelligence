@@ -4,10 +4,11 @@ After=local-fs.target
 
 [Service]
 Type=simple
+StateDirectory=greenhouse
 User=%i
 WorkingDirectory=/home/%i/solarpunk-greenhouse-intelligence
 EnvironmentFile=/home/%i/solarpunk-greenhouse-intelligence/hub.env
-ExecStart=/home/%i/solarpunk-greenhouse-intelligence/.venv/bin/python hub.py $HUB_ARGS
+ExecStart=/home/%i/solarpunk-greenhouse-intelligence/.venv/bin/python src/hub.py --publish /var/lib/greenhouse/telemetry.json $HUB_ARGS
 Restart=on-failure
 RestartSec=15
 NoNewPrivileges=yes

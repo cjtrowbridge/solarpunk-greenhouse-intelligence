@@ -1,0 +1,12 @@
+name: greenhouse
+entrypoint: bash scripts/build.sh
+local_test: bash scripts/build.sh --test
+configuration: api.yaml
+stages:
+  - bootstrap
+  - source governance
+  - unit tests
+  - validate targets and clean main
+  - push to origin
+  - fast-forward and install over SSH
+  - verify systemd, dashboard and two live telemetry samples

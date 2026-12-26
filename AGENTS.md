@@ -1,0 +1,1 @@
+Follow [Agentic Pipelines](agentic-pipelines/AGENTS.md). Keep real targets and deployment settings in ignored api.yaml. Use scripts/build.sh for the authorized deploy operation. Never stage local configuration or hardware logs.

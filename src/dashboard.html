@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Display a read-only view of the local telemetry resource.
+     Use the browser clock to flag expired data even during network loss. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Greenhouse monitor</title>
+<style>
+body {
+  margin: 8vh auto;
+  padding: 0 6vw;
+  max-width: 52rem;
+  background: #f5f5e8;
+  color: #154436;
+  font: 1.1rem system-ui;
+}
+h1 {
+  font: 500 clamp(2.4rem,7vw,5rem) Georgia,serif;
+  margin-bottom: .25em;
+}
+section {
+  margin: 2rem 0;
+  border-top: 2px solid;
+}
+h2 {
+  font-size: .9rem;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+}
+strong {
+  font-size: clamp(1.3rem,5vw,2.4rem);
+  font-variant-numeric: tabular-nums;
+}
+aside {
+  color: #9c4019;
+}
+a {
+  color: inherit;
+}
+</style>
+<h1>Greenhouse</h1>
+<div id="age" role="status">Waiting for a sample…</div>
+<aside id="warning"></aside>
+<main></main>
+<a href="/telemetry.json">Telemetry JSON ↗</a>
+<script>
+const labels = {
+  c: 'Temperature', hpa: 'Pressure', rh: 'Humidity',
+  pm1: 'PM1', pm25: 'PM2.5', pm10: 'PM10', cpm: 'Pulse count'
+}
+const age = document.querySelector('#age')
+const warning = document.querySelector('#warning')
+let sample
+function tick() {
+  if (!sample) {
+    return
+  }
+  const seconds = Math.floor((Date.now() - Date.parse(sample.generated_at))/1000)
+  const fresh = Date.now() < Date.parse(sample.expires_at) && seconds >= 0
+  age.textContent = (fresh ? 'Latest' : 'STALE') + ' · ' + seconds + ' seconds ago'
+}
+function add(parent, tag, text) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  parent.append(node)
+  return node
+}
+async function refresh() {
+  try {
+    const response = await fetch('/telemetry.json', {
+      cache: 'no-store', signal: AbortSignal.timeout(4500)
+    })
+    const data = await response.json()
+    const content = document.createDocumentFragment()
+    for (const [name, device] of Object.entries(data.sensors)) {
+      const group = add(content, 'section', '')
+      add(group, 'h2', name + ' · ' + device.health)
+      for (const [key, reading] of Object.entries(device.readings)) {
+        const row = add(group, 'p', labels[key])
+        add(row, 'strong', reading.value == null ? '—' : reading.value + ' ' + reading.unit)
+      }
+    }
+    document.querySelector('main').replaceChildren(content)
+    sample = data
+    warning.textContent = ''
+    tick()
+  } catch {
+    warning.textContent = 'Telemetry unavailable · retrying'
+  }
+  setTimeout(refresh, 5000)
+}
+setInterval(tick, 1000)
+refresh()
+</script>
+</html>
