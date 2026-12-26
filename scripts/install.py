@@ -44,8 +44,10 @@ def smoke(unit, args):
     for service in ('apache2', unit):
         for check in ('is-active', 'is-enabled'):
             run('systemctl', check, '--quiet', service)
-    if fetch('dashboard/', 'text/html') != Path('src/dashboard.html').read_bytes():
-        raise ValueError('wrong dashboard version')
+    dashboard = Path('src/dashboard.html').read_bytes()
+    for path in ('', 'index.html', 'dashboard/', 'dashboard'):
+        if fetch(path, 'text/html') != dashboard:
+            raise ValueError(f'wrong dashboard version at /{path}')
     first = None
     error = 'waiting for new sample'
     deadline = time.monotonic() + 105

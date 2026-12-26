@@ -47,7 +47,7 @@ the served dashboard and two advancing snapshots. A failure stops the rollout.
 Inspect `journalctl -u "greenhouse@$USER"` on the Pi and retry after repairs.
 Local build reports are under ignored .runs/ after the governance gate.
 
-Open `http://pi-example/dashboard/` or GET `http://pi-example/telemetry.json`
+Open `http://pi-example/` (also available at `/dashboard/`) or GET `http://pi-example/telemetry.json`
 using your Pi address. The read-only API returns schema version 1, UTC generation
 and expiry times, daemon status and sensor groups with values and units.
 Apache permits loopback and private networks. Keep the Pi on a trusted LAN
