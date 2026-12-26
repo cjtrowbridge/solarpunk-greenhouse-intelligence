@@ -30,9 +30,27 @@ def particles(port):
     raise TimeoutError('No valid PMS5003 frame in 8 s. Check UART, TX and power.')
 
 
+def weather_address(value):
+    if value == 'bme280':
+        return value
+    return int(value, 0)
+
+
+def detect_bme(bus):
+    for address in (0x76, 0x77):
+        try:
+            if bus.read_byte_data(address, 0xD0) == 0x60:
+                return address
+        except OSError:
+            continue
+    raise RuntimeError('BME280 not detected at 0x76 or 0x77')
+
+
 def weather_reader(address):
     from smbus2 import SMBus
     bus = SMBus(1)
+    if address == 'bme280':
+        address = detect_bme(bus)
     chip = bus.read_byte_data(address, 0xD0)
     if chip == 0x60:
         import bme280
@@ -88,7 +106,7 @@ def lines(data):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--weather', metavar='ADDR', type=lambda s: int(s, 0), choices=(0x76, 0x77))
+    p.add_argument('--weather', metavar='ADDR', type=weather_address, choices=(0x76, 0x77, 'bme280'))
     p.add_argument('--lcd', metavar='ADDR', type=lambda s: int(s, 0),
                    choices=(*range(0x20, 0x28), *range(0x38, 0x40)))
     p.add_argument('--uart', help='PMS5003 serial device')

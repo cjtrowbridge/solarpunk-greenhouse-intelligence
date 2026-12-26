@@ -51,12 +51,14 @@ def verify(snapshot, args):
         if device['health'] != 'online' or device['observed_at'] != snapshot['generated_at']:
             raise ValueError(name + ' unavailable')
         for key, unit in GROUPS[name].items():
-            if key == 'rh' and key not in device['readings']:
+            if key == 'rh' and 'bme280' not in args and key not in device['readings']:
                 continue
             reading = device['readings'][key]
             value = reading['value']
             if reading['unit'] != unit or type(value) not in (int, float) or not math.isfinite(value):
                 raise ValueError('invalid ' + key)
+            if key == 'rh' and value > 100:
+                raise ValueError('humidity out of range')
             if key != 'c' and value < 0:
                 raise ValueError('negative ' + key)
     return generated

@@ -36,7 +36,7 @@ def targets():
         args = host['sensors']
         if not isinstance(args, list) or not all(isinstance(arg, str) for arg in args):
             raise ValueError('Expected a list of quoted sensor options')
-        allowed = {'--weather': ['0x76', '0x77'], '--uart': ['/dev/serial0'],
+        allowed = {'--weather': ['0x76', '0x77', 'bme280'], '--uart': ['/dev/serial0'],
                    '--lcd': [hex(i) for i in (*range(32, 40), *range(56, 64))],
                    '--camera': ['latest.jpg'], '--geiger': []}
         flags = set()

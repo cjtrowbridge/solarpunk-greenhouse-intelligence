@@ -40,6 +40,13 @@ class HubTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 hub.weather_reader(0x77)
 
+    def test_auto_weather(self):
+        with patch("smbus2.SMBus") as bus:
+            bus.read_byte_data.side_effect = [OSError(), 0x60, 0x58, 0x58]
+            self.assertEqual(hub.detect_bme(bus), 0x77)
+            with self.assertRaises(RuntimeError):
+                hub.detect_bme(bus)
+
     def test_humidity(self):
         with patch('smbus2.SMBus') as bus, patch('bme280.load_calibration_params'), \
                 patch('bme280.sample') as sample:

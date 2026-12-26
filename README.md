@@ -20,7 +20,7 @@ for a sudo prompt or provision noninteractive access for unattended builds.
 On Raspberry Pi OS, use `sudo raspi-config` to enable I²C for weather or LCD,
 disable the serial login shell and enable serial hardware for the PMS5003.
 Reboot after interface changes. Verify wiring and set the actual addresses.
-Remove absent devices. Select at least one of `--weather` (0x76 or 0x77),
+Remove absent devices. Select at least one of `--weather` (use bme280 for automatic humidity sensor detection, or quote 0x76 or 0x77 for a fixed address),
 `--uart /dev/serial0` and `--geiger`. Optional `--camera latest.jpg` stores a
 local image only. Use a dedicated account with a standard /home directory
 and hardware access. The installer manages its checkout's ignored hub.env.
