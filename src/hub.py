@@ -112,6 +112,7 @@ def main():
     p.add_argument('--uart', help='PMS5003 serial device')
     p.add_argument('--geiger', action='store_true', help='conditioned GPIO17 pulses')
     p.add_argument('--camera', type=Path, help='replace this JPEG every 5 minutes')
+    p.add_argument('--live-camera', action='store_true')
     p.add_argument('--publish', type=Path)
     p.add_argument('--once', action='store_true')
     args = p.parse_args()
@@ -149,12 +150,13 @@ def main():
         if args.geiger:
             data['cpm'] = counter.cpm()
         data['utc'] = datetime.now(timezone.utc).isoformat()
+        rows = lines(data)
         if args.lcd:
-            for i, row in enumerate(lines(data)):
+            for i, row in enumerate(rows):
                 lcd.cursor_pos = (i, 0)
                 lcd.write_string(row)
         if args.publish:
-            telemetry.publish(args.publish, data, started)
+            telemetry.publish(args.publish, data, started, rows, bool(args.lcd), args.live_camera)
         print(json.dumps(data), flush=True)
         if args.once:
             break

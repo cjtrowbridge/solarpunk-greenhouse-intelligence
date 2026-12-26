@@ -22,7 +22,16 @@ disable the serial login shell and enable serial hardware for the PMS5003.
 Reboot after interface changes. Verify wiring and set the actual addresses.
 Remove absent devices. Select at least one of `--weather` (use bme280 for automatic humidity sensor detection, or quote 0x76 or 0x77 for a fixed address),
 `--uart /dev/serial0` and `--geiger`. Optional `--camera latest.jpg` stores a
-local image only. Use a dedicated account with a standard /home directory
+local image only. For live video, use `--live-camera` instead. Add
+`--lcd "0x27"` with your actual LCD address to mirror the physical 20×4 display.
+Without hardware the dashboard previews the same four lines.
+
+Live mode runs a separate camera service capturing 960×540 JPEG frames at
+six frames per second. It keeps only the latest frame in RAM. Anyone with
+LAN access to the dashboard can also view `/camera.jpg`. Enable this only
+on a trusted network. The dashboard pauses image requests in background tabs.
+
+Use a dedicated account with a standard /home directory
 and hardware access. The installer manages its checkout's ignored hub.env.
 
 Run `python3 scripts/bootstrap.py --check` for a read-only readiness report.

@@ -65,7 +65,7 @@ class HubTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             image = Path(tmp) / 'latest.jpg'
             args = ['hub.py', '--weather', '0x76', '--lcd', '0x27',
-                    '--uart', '/dev/ttyAMA0', '--geiger', '--camera', str(image), '--once']
+                    '--uart', '/dev/ttyAMA0', '--geiger', '--camera', str(image), '--publish', str(Path(tmp) / 'sample.json'), '--once']
             with contextlib.ExitStack() as stack:
                 stack.enter_context(patch.object(sys, 'argv', args))
                 stack.enter_context(patch.dict(sys.modules, gpiozero=Mock()))
@@ -80,6 +80,10 @@ class HubTest(unittest.TestCase):
                 hub.main()
                 self.assertEqual(image.read_bytes(), b'photo')
                 self.assertEqual(lcd.return_value.write_string.call_count, 4)
+                sample = json.loads((Path(tmp) / 'sample.json').read_text())
+                writes = lcd.return_value.write_string.call_args_list
+                self.assertEqual(sample['lcd']['rows'], [call.args[0] for call in writes])
+                self.assertTrue(sample['lcd']['connected'])
                 record = json.loads(out.getvalue())
                 self.assertEqual(record['hpa'], 999)
                 self.assertEqual(record['pm25'], 0)
@@ -99,7 +103,7 @@ class SnapshotTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'telemetry.json'
             for stamp in (now - timedelta(minutes=2), now):
-                telemetry.publish(path, dict(utc=stamp.isoformat(), c=19, hpa=987), time.monotonic())
+                telemetry.publish(path, dict(utc=stamp.isoformat(), c=19, hpa=987), time.monotonic(), hub.lines({}))
                 sample = json.loads(path.read_text())
                 if stamp == now:
                     self.assertEqual(telemetry.verify(sample, ['--weather']), stamp)
@@ -111,3 +115,11 @@ class SnapshotTest(unittest.TestCase):
             sample['sensors']['weather']['readings']['c']['value'] = None
             with self.assertRaises(ValueError):
                 telemetry.verify(sample, ['--weather'])
+
+    def test_camera_frames(self):
+        from camera import frames
+        from unittest.mock import Mock
+        stream = Mock()
+        jpeg = b'\xff\xd8test\xff\xd9'
+        stream.read1.side_effect = [jpeg[:-1], jpeg[-1:] + jpeg + jpeg[:3], b'']
+        self.assertEqual(list(frames(stream)), [jpeg, jpeg])

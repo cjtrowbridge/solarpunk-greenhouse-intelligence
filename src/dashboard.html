@@ -1,25 +1,60 @@
 <!doctype html>
-<!-- Display a read-only view of the local telemetry resource.
-     Use the browser clock to flag expired data even during network loss. -->
+<!-- Mirror the monitor's display and show the current camera frame.
+     Refresh sensor details independently and flag stale observations. -->
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Greenhouse monitor</title>
 <style>
 body {
-  margin: 8vh auto;
-  padding: 0 6vw;
-  max-width: 52rem;
+  margin: clamp(1rem,4vw,3rem) auto;
+  padding: 0 4vw;
+  max-width: 46rem;
   background: #f5f5e8;
   color: #154436;
-  font: 1.1rem system-ui;
+  font: 1rem system-ui;
+}
+pre {
+  margin: 0 auto;
+  padding: .65em 0;
+  border: 6px solid #162f26;
+  border-radius: 12px;
+  background: #203f34;
+  color: #d6fa9f;
+  font: 600 clamp(1rem,5.5vw,2.1rem)/1.23 ui-monospace,monospace;
+  letter-spacing: .07em;
+  text-align: center;
+  text-shadow: 0 0 .45em #a8ff6c36;
+}
+figure {
+  position: relative;
+  margin: 1rem 0 1.6rem;
+  overflow: hidden;
+  background: #172a24;
+  border-radius: 12px;
+  aspect-ratio: 16 / 9;
+}
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+figcaption {
+  position: absolute;
+  bottom: .75rem;
+  left: .75rem;
+  padding: .35rem .7rem;
+  border-radius: 1rem;
+  background: #101e18de;
+  color: white;
+  font-size: .85rem;
 }
 h1 {
-  font: 500 clamp(2.4rem,7vw,5rem) Georgia,serif;
-  margin-bottom: .25em;
+  margin: 0 0 .25em;
+  font: 500 clamp(2rem,6vw,3rem) Georgia,serif;
 }
 section {
-  margin: 2rem 0;
+  margin: 1.6rem 0;
   border-top: 2px solid;
 }
 h2 {
@@ -34,19 +69,24 @@ p {
   gap: .5rem;
 }
 strong {
-  font-size: clamp(1.3rem,5vw,2.4rem);
+  font-size: clamp(1.1rem,4vw,1.6rem);
   font-variant-numeric: tabular-nums;
 }
-aside {
+aside, [data-stale=true] {
   color: #9c4019;
 }
 a {
   color: inherit;
 }
 </style>
+<pre aria-label="Greenhouse LCD">Waiting for data…</pre>
+<figure hidden>
+  <img alt="Live greenhouse camera" hidden>
+  <figcaption>Connecting…</figcaption>
+</figure>
 <h1>Greenhouse</h1>
-<div id="age" role="status">Waiting for a sample…</div>
-<aside id="warning"></aside>
+<div id="age"></div>
+<aside id="warning" role="status"></aside>
 <main></main>
 <a href="/telemetry.json">Telemetry JSON ↗</a>
 <script>
@@ -56,13 +96,53 @@ const labels = {
 }
 const age = document.querySelector('#age')
 const warning = document.querySelector('#warning')
+const figure = document.querySelector('figure')
+const image = document.querySelector('img')
+const caption = document.querySelector('figcaption')
 let sample
+let frameTime = 0
+async function camera() {
+  let delay = 1000
+  if (sample?.camera.live && !document.hidden) {
+    try {
+      const response = await fetch('/camera.jpg', {
+        cache: 'no-store', signal: AbortSignal.timeout(3000)
+      })
+      const captured = Date.parse(response.headers.get('Last-Modified'))
+      const served = Date.parse(response.headers.get('Date'))
+      if (!response.ok || !(served - captured < 5000)) {
+        throw Error('Missing or expired frame')
+      }
+      const url = URL.createObjectURL(await response.blob())
+      try {
+        image.src = url
+        await image.decode()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+      image.hidden = false
+      caption.textContent = '● Live'
+      frameTime = Date.now()
+      delay = 165
+    } catch {
+      caption.textContent = 'Camera unavailable · retrying'
+      image.hidden = true
+      delay = 2500
+    }
+  }
+  setTimeout(camera, delay)
+}
 function tick() {
   if (!sample) {
     return
   }
+  if (Date.now() - frameTime > 5000 && !image.hidden) {
+    image.hidden = true
+    caption.textContent = 'Reconnecting…'
+  }
   const seconds = Math.floor((Date.now() - Date.parse(sample.generated_at))/1000)
   const fresh = Date.now() < Date.parse(sample.expires_at) && seconds >= 0
+  age.dataset.stale = !fresh
   age.textContent = (fresh ? 'Latest' : 'STALE') + ' · ' + seconds + ' seconds ago'
 }
 function add(parent, tag, text) {
@@ -70,6 +150,13 @@ function add(parent, tag, text) {
   node.textContent = text
   parent.append(node)
   return node
+}
+function detail(group, label, value) {
+  const row = add(group, 'p', label)
+  add(row, 'strong', value)
+}
+function localTime(value) {
+  return new Date(value).toLocaleTimeString()
 }
 async function refresh() {
   try {
@@ -81,12 +168,22 @@ async function refresh() {
     for (const [name, device] of Object.entries(data.sensors)) {
       const group = add(content, 'section', '')
       add(group, 'h2', name + ' · ' + device.health)
+      add(group, 'small', 'Observed at ' + localTime(device.observed_at))
       for (const [key, reading] of Object.entries(device.readings)) {
-        const row = add(group, 'p', labels[key])
-        add(row, 'strong', reading.value == null ? '—' : reading.value + ' ' + reading.unit)
+        detail(group, labels[key], reading.value == null ? '—' : reading.value + ' ' + reading.unit)
       }
     }
+    const hub = add(content, 'section', '')
+    add(hub, 'h2', 'Monitor · ' + data.daemon.status)
+    detail(hub, 'Uptime', data.daemon.uptime_s + ' s')
+    detail(hub, 'LCD', data.lcd.connected ? 'Connected' : 'Preview')
+    detail(hub, 'Live camera', data.camera.live ? 'Enabled' : 'Disabled')
+    detail(hub, 'Sample time', localTime(data.generated_at))
+    detail(hub, 'Expires', localTime(data.expires_at))
+    detail(hub, 'API version', data.schema_version)
     document.querySelector('main').replaceChildren(content)
+    document.querySelector('pre').textContent = data.lcd.rows.join('\n')
+    figure.hidden = !data.camera.live
     sample = data
     warning.textContent = ''
     tick()
@@ -97,5 +194,6 @@ async function refresh() {
 }
 setInterval(tick, 1000)
 refresh()
+camera()
 </script>
 </html>

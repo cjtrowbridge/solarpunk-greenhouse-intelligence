@@ -14,7 +14,7 @@ GROUPS = {
 }
 
 
-def publish(path, data, started):
+def publish(path, data, started, rows, connected=False, live=False):
     observed = datetime.fromisoformat(data['utc'])
     sensors = {}
     for name, units in GROUPS.items():
@@ -27,6 +27,8 @@ def publish(path, data, started):
     snapshot = dict(schema_version=1, generated_at=data['utc'],
                     expires_at=(observed + timedelta(seconds=60)).isoformat(),
                     daemon=dict(status='running', uptime_s=int(time.monotonic()-started)),
+                    lcd=dict(rows=rows, connected=connected),
+                    camera=dict(live=live, url='/camera.jpg' if live else None),
                     sensors=sensors)
     temp = path.with_suffix('.tmp')
     temp.write_text(json.dumps(snapshot, allow_nan=False))
@@ -42,6 +44,13 @@ def verify(snapshot, args):
         raise ValueError('invalid observation time')
     if snapshot['schema_version'] != 1 or snapshot['daemon']['status'] != 'running':
         raise ValueError('invalid daemon status')
+    rows = snapshot['lcd']['rows']
+    if len(rows) != 4 or any(len(row) != 20 for row in rows):
+        raise ValueError('invalid LCD geometry')
+    if snapshot['lcd']['connected'] != ('--lcd' in args):
+        raise ValueError('LCD configuration mismatch')
+    if snapshot['camera']['live'] != ('--live-camera' in args):
+        raise ValueError('camera configuration mismatch')
     expected = {'--weather': 'weather', '--uart': 'particles', '--geiger': 'geiger'}
     required = {name for flag, name in expected.items() if flag in args}
     if not required or set(snapshot['sensors']) != required:

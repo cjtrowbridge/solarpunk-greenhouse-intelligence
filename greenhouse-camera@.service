@@ -1,0 +1,15 @@
+[Unit]
+Description=Greenhouse camera for %i
+After=local-fs.target
+
+[Service]
+User=%i
+WorkingDirectory=/home/%i/solarpunk-greenhouse-intelligence
+RuntimeDirectory=greenhouse-camera
+ExecStart=/usr/bin/python3 src/camera.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

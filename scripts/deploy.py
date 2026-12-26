@@ -38,7 +38,7 @@ def targets():
             raise ValueError('Expected a list of quoted sensor options')
         allowed = {'--weather': ['0x76', '0x77', 'bme280'], '--uart': ['/dev/serial0'],
                    '--lcd': [hex(i) for i in (*range(32, 40), *range(56, 64))],
-                   '--camera': ['latest.jpg'], '--geiger': []}
+                   '--camera': ['latest.jpg'], '--geiger': [], '--live-camera': []}
         flags = set()
         values = iter(args)
         for flag in values:
@@ -47,6 +47,8 @@ def targets():
             flags.add(flag)
             if allowed[flag] and next(values, None) not in allowed[flag]:
                 raise ValueError('Invalid sensor option')
+        if '--live-camera' in flags and '--camera' in flags:
+            raise ValueError('Select either live video or periodic stills')
         if not flags.intersection({'--weather', '--uart', '--geiger'}):
             raise ValueError('Select at least one measurement source')
         result[alias] = args
