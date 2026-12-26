@@ -1,0 +1,16 @@
+[Unit]
+Description=Solarpunk greenhouse monitor for %i
+After=local-fs.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/solarpunk-greenhouse-intelligence
+EnvironmentFile=/home/%i/solarpunk-greenhouse-intelligence/hub.env
+ExecStart=/home/%i/solarpunk-greenhouse-intelligence/.venv/bin/python hub.py $HUB_ARGS
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
