@@ -90,13 +90,22 @@ class Counter:
             return len(self.events) if now - self.start >= 60 else None
 
 
+def convert_weather(raw):
+    """Convert sensor-native Celsius and hPa before rounding for publication."""
+    readings = dict(f=round(raw['c'] * 9 / 5 + 32, 2),
+                    mmhg=round(raw['hpa'] * 100 / 133.322387415, 2))
+    if 'rh' in raw:
+        readings['rh'] = round(raw['rh'], 2)
+    return readings
+
+
 def lines(data):
     rows = ['Solarpunk hub', '', '', '']
-    if 'c' in data:
-        rows[0] = f"{data['c']:.1f} C"
+    if 'f' in data:
+        rows[0] = f"{data['f']:.1f} F"
         if 'rh' in data:
             rows[0] += f" RH {data['rh']:.1f}%"
-        rows[1] = f"{data['hpa']:.1f} hPa"
+        rows[1] = f"{data['mmhg']:.1f} mmHg"
     if 'pm25' in data:
         rows[2] = f"2.5:{data['pm25']} 10:{data['pm10']}"
     if 'cpm' in data:
@@ -146,7 +155,7 @@ def main():
             port.reset_input_buffer()
             data.update(particles(port))
         if args.weather:
-            data.update({k: round(v, 2) for k, v in read().items()})
+            data.update(convert_weather(read()))
         if args.geiger:
             data['cpm'] = counter.cpm()
         data['utc'] = datetime.now(timezone.utc).isoformat()

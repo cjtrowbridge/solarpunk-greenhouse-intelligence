@@ -23,12 +23,19 @@ class HubTest(unittest.TestCase):
             self.assertEqual(count.cpm(), 2)
             self.assertEqual(count.cpm(), 1)
 
+    def test_weather_conversion(self):
+        self.assertEqual(hub.convert_weather(dict(c=0, hpa=1013.25)), dict(f=32, mmhg=760))
+        self.assertEqual(hub.convert_weather(dict(c=-40, hpa=1000, rh=42.1)),
+                         dict(f=-40, mmhg=750.06, rh=42.1))
+
     def test_display(self):
-        rows = hub.lines(dict(c=24, hpa=1000, pm25=11, pm10=22, cpm=0))
+        rows = hub.lines(dict(f=75.2, mmhg=750.06, pm25=11, pm10=22, cpm=0))
         self.assertEqual(list(map(len, rows)), [20]*4)
+        self.assertEqual(rows[0].strip(), '75.2 F')
+        self.assertEqual(rows[1].strip(), '750.1 mmHg')
         self.assertNotIn('RH', rows[0])
         self.assertIn('CPM 0', rows[3])
-        self.assertIn('RH', hub.lines(dict(c=24, hpa=1000, rh=69))[0])
+        self.assertIn('RH', hub.lines(dict(f=75.2, mmhg=750.06, rh=69))[0])
 
     def test_sensor_selection(self):
         with patch('smbus2.SMBus') as bus, patch('bmp280.BMP280') as bmp:
@@ -85,7 +92,11 @@ class HubTest(unittest.TestCase):
                 self.assertEqual(sample['lcd']['rows'], [call.args[0] for call in writes])
                 self.assertTrue(sample['lcd']['connected'])
                 record = json.loads(out.getvalue())
-                self.assertEqual(record['hpa'], 999)
+                self.assertEqual(record['f'], 68)
+                self.assertEqual(record['mmhg'], 749.31)
+                weather = sample['sensors']['weather']['readings']
+                self.assertEqual(weather['f'], dict(value=68, unit='°F'))
+                self.assertEqual(weather['mmhg'], dict(value=749.31, unit='mmHg'))
                 self.assertEqual(record['pm25'], 0)
                 self.assertIsNone(record['cpm'])
 
@@ -103,7 +114,7 @@ class SnapshotTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'telemetry.json'
             for stamp in (now - timedelta(minutes=2), now):
-                telemetry.publish(path, dict(utc=stamp.isoformat(), c=19, hpa=987), time.monotonic(), hub.lines({}))
+                telemetry.publish(path, dict(utc=stamp.isoformat(), f=-2, mmhg=740), time.monotonic(), hub.lines({}))
                 sample = json.loads(path.read_text())
                 if stamp == now:
                     self.assertEqual(telemetry.verify(sample, ['--weather']), stamp)
@@ -112,7 +123,7 @@ class SnapshotTest(unittest.TestCase):
                         telemetry.verify(sample, ['--weather'])
             with self.assertRaises(ValueError):
                 telemetry.verify(sample, ['--weather', '--uart'])
-            sample['sensors']['weather']['readings']['c']['value'] = None
+            sample['sensors']['weather']['readings']['f']['value'] = None
             with self.assertRaises(ValueError):
                 telemetry.verify(sample, ['--weather'])
 

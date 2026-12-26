@@ -8,7 +8,7 @@ import os
 import time
 
 GROUPS = {
-    'weather': {'c': '°C', 'hpa': 'hPa', 'rh': '%'},
+    'weather': {'f': '°F', 'mmhg': 'mmHg', 'rh': '%'},
     'particles': {'pm1': 'µg/m³', 'pm25': 'µg/m³', 'pm10': 'µg/m³'},
     'geiger': {'cpm': 'CPM'},
 }
@@ -24,7 +24,7 @@ def publish(path, data, started, rows, connected=False, live=False):
             ready = all(item['value'] is not None for item in readings.values())
             sensors[name] = dict(health='online' if ready else 'warming',
                                  observed_at=data['utc'], readings=readings)
-    snapshot = dict(schema_version=1, generated_at=data['utc'],
+    snapshot = dict(schema_version=2, generated_at=data['utc'],
                     expires_at=(observed + timedelta(seconds=60)).isoformat(),
                     daemon=dict(status='running', uptime_s=int(time.monotonic()-started)),
                     lcd=dict(rows=rows, connected=connected),
@@ -42,7 +42,7 @@ def verify(snapshot, args):
     expires = datetime.fromisoformat(snapshot['expires_at'])
     if not generated <= now < expires == generated + timedelta(seconds=60):
         raise ValueError('invalid observation time')
-    if snapshot['schema_version'] != 1 or snapshot['daemon']['status'] != 'running':
+    if snapshot['schema_version'] != 2 or snapshot['daemon']['status'] != 'running':
         raise ValueError('invalid daemon status')
     rows = snapshot['lcd']['rows']
     if len(rows) != 4 or any(len(row) != 20 for row in rows):
@@ -68,6 +68,6 @@ def verify(snapshot, args):
                 raise ValueError('invalid ' + key)
             if key == 'rh' and value > 100:
                 raise ValueError('humidity out of range')
-            if key != 'c' and value < 0:
+            if key != 'f' and value < 0:
                 raise ValueError('negative ' + key)
     return generated

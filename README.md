@@ -48,8 +48,10 @@ Inspect `journalctl -u "greenhouse@$USER"` on the Pi and retry after repairs.
 Local build reports are under ignored .runs/ after the governance gate.
 
 Open `http://pi-example/` (also available at `/dashboard/`) or GET `http://pi-example/telemetry.json`
-using your Pi address. The read-only API returns schema version 1, UTC generation
+using your Pi address. The read-only API returns schema version 2, UTC generation
 and expiry times, daemon status and sensor groups with values and units.
+Weather readings use Fahrenheit (`f`, °F) and millimeters of mercury (`mmhg`, mmHg)
+in place of the version 1 fields `c` and `hpa`. Relative humidity remains a percentage.
 Apache permits loopback and private networks. Keep the Pi on a trusted LAN
 without public port forwarding or a public reverse proxy. The dashboard flags
 expired data after 60 seconds. A sensor exception restarts the daemon and leaves
@@ -112,7 +114,7 @@ Here is an illustrative snapshot for a hub with one calibrated moisture probe. T
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "hub": "example-hub",
   "generated_at": "2026-12-26T14:00:00Z",
   "expires_at": "2026-12-26T14:01:00Z",
